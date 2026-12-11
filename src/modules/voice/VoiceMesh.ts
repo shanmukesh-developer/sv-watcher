@@ -41,7 +41,8 @@ export class VoiceMesh {
   onPeerState?: (states: Record<string, PeerState>) => void;
   onError?: (code: 'MIC_DENIED' | 'MIC_UNAVAILABLE' | 'VOICE_FAILED', message: string) => void;
 
-  constructor(private client: RoomClient, private myId: string, private settings: VoiceSettings) {}
+  /** LAN rooms use host candidates only; online rooms pass STUN (and optional TURN) servers. */
+  constructor(private client: RoomClient, private myId: string, private settings: VoiceSettings, private iceServers: RTCIceServer[] = []) {}
 
   get micActive() {
     return this.enabled && !!this.local && this.local.getAudioTracks().some((t) => t.enabled && t.readyState === 'live');
@@ -146,7 +147,7 @@ export class VoiceMesh {
   }
 
   private createPeer(id: string): Peer {
-    const pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' }); // LAN only: host candidates
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers, bundlePolicy: 'max-bundle' });
     const audio = new Audio();
     audio.autoplay = true;
     const peer: Peer = { id, pc, polite: this.myId > id, makingOffer: false, ignoreOffer: false, audio, analyser: null, volume: 1 };

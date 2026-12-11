@@ -5,7 +5,7 @@ import { Page } from '../components/Shell';
 import { Button, Card, ErrorPanel, Field, Input, PageHeader, Pill, cx } from '../components/ui';
 import { useApp } from '../stores/app';
 import { useSession, joinErrorText, type JoinFailure } from '../stores/session';
-import { api, type DiscoveredRoom } from '../lib/api';
+import { api, errMsg, type DiscoveredRoom } from '../lib/api';
 import { DEFAULT_PORT, PROTOCOL_VERSION, isValidRoomCode, normalizeRoomCode } from '../../shared/protocol';
 
 export function JoinRoomPage() {
@@ -19,7 +19,7 @@ export function JoinRoomPage() {
   const [port, setPort] = useState(String(DEFAULT_PORT));
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<(JoinFailure & { retry?: () => void }) | null>(null);
-  const [pwFor, setPwFor] = useState<{ address: string; port: number; name: string } | null>(null);
+  const [pwFor, setPwFor] = useState<{ address: string; port: number; name: string; wsUrl?: string; code?: string } | null>(null);
   const [password, setPassword] = useState('');
   const [pwError, setPwError] = useState(false);
 
@@ -43,20 +43,21 @@ export function JoinRoomPage() {
     setTimeout(() => setScanning(false), 4000);
   };
 
-  async function connectTo(address: string, p: number, name: string, pw?: string) {
+  async function connectTo(address: string, p: number, name: string, pw?: string, online?: { wsUrl: string; code: string }) {
     setFailure(null);
     setBusy(name);
     try {
       if (session.room) await session.leave();
-      await session.join(`ws://${address}:${p}`, pw, { address: `${address}:${p}` });
+      if (online) await session.joinOnline(online.wsUrl, online.code, pw);
+      else await session.join(`ws://${address}:${p}`, pw, { address: `${address}:${p}` });
       setPwFor(null);
       setPassword('');
       go('watch');
     } catch (e) {
       const f = joinErrorText(e);
       if (f.code === 'WRONG_PASSWORD' && pw !== undefined) setPwError(true);
-      else if (f.code === 'WRONG_PASSWORD') setPwFor({ address, port: p, name });
-      else setFailure({ ...f, retry: () => void connectTo(address, p, name, pw) });
+      else if (f.code === 'WRONG_PASSWORD') setPwFor({ address, port: p, name, ...online });
+      else setFailure({ ...f, retry: () => void connectTo(address, p, name, pw, online) });
     } finally {
       setBusy(null);
     }
@@ -91,18 +92,54 @@ export function JoinRoomPage() {
     }
     setBusy('code');
     setFailure(null);
-    const r = await api.discovery.findCode(c, 6000);
+    // look on this Wi-Fi and on the online server at the same time; whichever finds the room wins
+    let onlineError: string | null = null;
+    const server = settings.onlineServer.trim();
+    const lan = settings.lanDiscovery ? api.discovery.findCode(c, 6000).then((r) => (r ? ({ kind: 'lan', r } as const) : null)) : Promise.resolve(null);
+    const online = server
+      ? api.online
+          .lookup(server, c)
+          .then((r) => (r.found ? ({ kind: 'online', r } as const) : null))
+          .catch((e: unknown) => {
+            onlineError = errMsg(e);
+            return null;
+          })
+      : Promise.resolve(null);
+    const hit = await new Promise<Awaited<typeof lan> | Awaited<typeof online>>((resolve) => {
+      let left = 2;
+      const done = (v: Awaited<typeof lan> | Awaited<typeof online>) => {
+        left--;
+        if (v) resolve(v);
+        else if (left === 0) resolve(null);
+      };
+      void lan.then(done);
+      void online.then(done);
+    });
     setBusy(null);
-    if (!r) {
+    if (!hit) {
       setFailure({
         code: 'NOT_FOUND',
-        title: 'No room with that code nearby',
-        detail: 'Check the code. If it is right, your Wi-Fi may block device discovery: ask the host for their IP address and use “Connect by IP” instead.',
+        title: 'No room with that code',
+        detail: onlineError
+          ? `Not found on this Wi-Fi, and the online server could not be reached (${onlineError}).`
+          : 'Check the code with the host. For a same-Wi-Fi room, your network may block discovery: ask the host for their IP address and use “Connect by IP”.',
         retry: () => void joinByCode(),
       });
       return;
     }
-    void joinDiscovered(r);
+    if (hit.kind === 'lan') return void joinDiscovered(hit.r);
+    const info = hit.r.room;
+    if (info.v !== PROTOCOL_VERSION) {
+      setFailure({ code: 'VERSION', title: 'Different app version', detail: 'This room was created with a different SV Watcher version. Both of you need the same version.' });
+      return;
+    }
+    if (info.participants >= info.max) {
+      setFailure({ code: 'ROOM_FULL', title: 'Room is full', detail: `"${info.name}" already has ${info.max} people.` });
+      return;
+    }
+    const target = { wsUrl: hit.r.wsUrl, code: info.code };
+    if (info.locked) setPwFor({ address: 'online', port: 0, name: info.name, ...target });
+    else void connectTo('online', 0, info.name, undefined, target);
   }
 
   async function joinByIp() {
@@ -130,7 +167,7 @@ export function JoinRoomPage() {
 
   return (
     <Page>
-      <PageHeader eyebrow="Join" title="Join a watch room" subtitle="Rooms on your Wi-Fi appear automatically. You can also enter a room code or connect straight to the host's IP." />
+      <PageHeader eyebrow="Join" title="Join a watch room" subtitle="Enter the room code from the host: it works for online rooms and rooms on your Wi-Fi. Rooms on your Wi-Fi also appear below automatically." />
 
       <AnimatePresence>
         {failure && (
@@ -231,14 +268,14 @@ export function JoinRoomPage() {
               <div className="mt-3 text-[17px] font-semibold text-white">“{pwFor.name}” is password protected</div>
               <div className="mt-1 text-[13px] text-mute">Enter the password the host gave you.</div>
               <Field label="Password">
-                <Input autoFocus type="password" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(false); }} onKeyDown={(e) => e.key === 'Enter' && void connectTo(pwFor.address, pwFor.port, pwFor.name, password)} className="mt-1" />
+                <Input autoFocus type="password" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(false); }} onKeyDown={(e) => e.key === 'Enter' && void connectTo(pwFor.address, pwFor.port, pwFor.name, password, pwFor.wsUrl ? { wsUrl: pwFor.wsUrl, code: pwFor.code! } : undefined)} className="mt-1" />
               </Field>
               {pwError && <div className="mt-2 text-[12.5px] text-bad">Incorrect password. Ask the host and try again.</div>}
               <div className="mt-5 flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => setPwFor(null)}>
                   Cancel
                 </Button>
-                <Button variant="primary" loading={busy === pwFor.name} onClick={() => void connectTo(pwFor.address, pwFor.port, pwFor.name, password)}>
+                <Button variant="primary" loading={busy === pwFor.name} onClick={() => void connectTo(pwFor.address, pwFor.port, pwFor.name, password, pwFor.wsUrl ? { wsUrl: pwFor.wsUrl, code: pwFor.code! } : undefined)}>
                   Join room
                 </Button>
               </div>

@@ -11,7 +11,31 @@ import { Discovery } from './services/discovery';
 import { sampledFingerprint } from './services/fingerprint';
 import { lanAddresses, probeHost, portFree, sameSubnet, explainProbeFailure } from './services/netDiag';
 import { MpvController, findMpv, mpvVersion } from './services/mpv';
-import { DEFAULT_PORT, normalizeRoomCode } from '../shared/protocol';
+import { DEFAULT_PORT, PROTOCOL_VERSION, isValidRoomCode, normalizeRoomCode } from '../shared/protocol';
+
+/** Only https relays (or a local one for testing) are allowed. */
+function relayBase(server: unknown): string {
+  const raw = typeof server === 'string' ? server.trim().replace(/\/+$/, '') : '';
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new Error('The online server address in Settings → Network is not valid.');
+  }
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) throw new Error('The online server must use https://');
+  return `${u.protocol}//${u.host}`;
+}
+
+/** The free relay sleeps when idle and needs up to a minute to wake, so allow a long first answer. */
+async function relayFetch(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(75_000) });
+  } catch (e) {
+    const name = (e as Error).name;
+    throw new Error(name === 'TimeoutError' ? 'The online server did not answer. Check your internet connection and try again.' : 'Could not reach the online server. Check your internet connection.');
+  }
+}
 
 const isDev = !!process.env.SVW_DEV_URL;
 
@@ -133,7 +157,7 @@ function setupSecurity() {
     "img-src 'self' data: blob:",
     "media-src 'self' svmedia: blob: mediastream:",
     "font-src 'self' data:",
-    `connect-src 'self' ws: svmedia:${isDev ? ' ' + devOrigin + ' ' + devOrigin.replace('http', 'ws') : ''}`,
+    `connect-src 'self' ws: wss: svmedia:${isDev ? ' ' + devOrigin + ' ' + devOrigin.replace('http', 'ws') : ''}`,
     "object-src 'none'",
     "base-uri 'none'",
     "frame-src 'none'",
@@ -364,6 +388,40 @@ function setupIpc() {
     return { room: server.room, port, hostKey: server.hostKey, addresses: lanAddresses().map((a) => a.address) };
   });
   handle('room:stop', () => stopRoom());
+
+  // online rooms: the relay server hosts the room so friends on other networks can join
+  handle('online:create', async (_e, server, opts) => {
+    const base = relayBase(server);
+    const o = opts as Record<string, unknown>;
+    const body = {
+      v: PROTOCOL_VERSION,
+      name: str(o.name, 64),
+      hostName: str(o.hostName, 32),
+      password: o.password ? str(o.password, 64) : undefined,
+      maxParticipants: num(o.maxParticipants, 2, 16),
+      voiceAllowed: bool(o.voiceAllowed),
+      guestControl: bool(o.guestControl),
+    };
+    const res = await relayFetch(`${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = (await res.json().catch(() => ({}))) as { room?: unknown; hostKey?: string; message?: string };
+    if (!res.ok || !j.room || !j.hostKey) throw new Error(j.message || `The online server answered ${res.status}.`);
+    return { room: j.room, hostKey: j.hostKey, wsUrl: `${base.replace(/^http/, 'ws')}/room/${(j.room as { code: string }).code}` };
+  });
+  handle('online:lookup', async (_e, server, code) => {
+    const base = relayBase(server);
+    const c = normalizeRoomCode(str(code, 16));
+    if (!isValidRoomCode(c)) return { found: false as const };
+    const res = await relayFetch(`${base}/api/rooms/${c}`, {});
+    if (res.status === 404) return { found: false as const };
+    if (!res.ok) throw new Error(`The online server answered ${res.status}.`);
+    const j = (await res.json()) as Record<string, unknown>;
+    return { found: true as const, room: j, wsUrl: `${base.replace(/^http/, 'ws')}/room/${c}` };
+  });
+  handle('online:ping', async (_e, server) => {
+    const t0 = Date.now();
+    const res = await relayFetch(`${relayBase(server)}/healthz`, {});
+    return { ok: res.ok, ms: Date.now() - t0 };
+  });
   handle('room:status', () => (room ? { room: room.room, port: room.port, participants: room.participantCount } : null));
 
   // discovery

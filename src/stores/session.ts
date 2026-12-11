@@ -34,6 +34,8 @@ interface SessionState {
   you: string | null;
   isHost: boolean;
   hostInfo: { addresses: string[]; port: number } | null;
+  /** set when the room lives on the online relay instead of a laptop */
+  online: boolean;
   joinedAddress: string | null;
   participants: Participant[];
   reference: MediaInfo | null;
@@ -48,6 +50,8 @@ interface SessionState {
   voice: { enabled: boolean; muted: boolean; levels: Record<string, number>; peers: Record<string, PeerState>; error: string | null };
   host(opts: { name: string; password?: string; maxParticipants: number; voiceAllowed: boolean; guestControl: boolean; visible: boolean }): Promise<void>;
   join(url: string, password?: string, label?: { address: string }): Promise<void>;
+  hostOnline(opts: { name: string; password?: string; maxParticipants: number; voiceAllowed: boolean; guestControl: boolean }): Promise<void>;
+  joinOnline(wsUrl: string, code: string, password?: string): Promise<void>;
   leave(): Promise<void>;
   setMedia(m: OpenedMedia | null): void;
   publishMediaInfo(info: MediaInfo | null): void;
@@ -123,6 +127,14 @@ export function joinErrorText(e: unknown): JoinFailure {
     }
   }
   return { code: 'ERROR', title: 'Could not join', detail: errMsg(e) };
+}
+
+/** Public STUN lets most home and mobile networks connect voice directly; a TURN server (Settings → Network) covers strict networks. */
+function onlineIceServers(): RTCIceServer[] {
+  const s = useApp.getState().settings;
+  const list: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+  if (s.turnUrl.trim()) list.push({ urls: s.turnUrl.trim(), username: s.turnUser || undefined, credential: s.turnPass || undefined });
+  return list;
 }
 
 export const useSession = create<SessionState>((set, get) => {
@@ -244,6 +256,7 @@ export const useSession = create<SessionState>((set, get) => {
     you: null,
     isHost: false,
     hostInfo: null,
+    online: false,
     joinedAddress: null,
     participants: [],
     reference: null,
@@ -260,7 +273,7 @@ export const useSession = create<SessionState>((set, get) => {
     async host(opts) {
       const profile = useApp.getState().profile!;
       const res = await api.room.create({ ...opts, hostName: profile.username });
-      set({ hostInfo: { addresses: res.addresses, port: res.port }, joinedAddress: `127.0.0.1:${res.port}` });
+      set({ hostInfo: { addresses: res.addresses, port: res.port }, online: false, joinedAddress: `127.0.0.1:${res.port}` });
       try {
         await connect(`ws://127.0.0.1:${res.port}`, { hostKey: res.hostKey });
       } catch (e) {
@@ -270,19 +283,41 @@ export const useSession = create<SessionState>((set, get) => {
       }
     },
 
+    async hostOnline(opts) {
+      const profile = useApp.getState().profile!;
+      const res = await api.online.create(useApp.getState().settings.onlineServer, { ...opts, hostName: profile.username });
+      set({ hostInfo: null, online: true, joinedAddress: 'Online room' });
+      try {
+        await connect(res.wsUrl, { hostKey: res.hostKey });
+      } catch (e) {
+        set({ online: false });
+        throw e;
+      }
+    },
+
+    async joinOnline(wsUrl, code, password) {
+      await connect(wsUrl, { password });
+      set({ hostInfo: null, online: true, joinedAddress: 'Online room' });
+      const r = get().room;
+      if (r) void api.db.addRecentRoom({ id: r.id, room_name: r.name, host_name: r.hostName, address: 'online', code });
+    },
+
     async join(url, password, label) {
       await connect(url, { password });
-      set({ hostInfo: null, joinedAddress: label?.address ?? url.replace('ws://', '') });
+      set({ hostInfo: null, online: false, joinedAddress: label?.address ?? url.replace('ws://', '') });
       const r = get().room;
       if (r) void api.db.addRecentRoom({ id: r.id, room_name: r.name, host_name: r.hostName, address: label?.address ?? url.replace('ws://', ''), code: r.code });
     },
 
     async leave() {
       const wasHost = get().isHost;
+      const wasOnline = get().online;
       if (wasHost) client?.send({ t: 'end' });
+      // give the end message a moment to leave before the socket closes
+      if (wasHost && wasOnline) await new Promise((r) => setTimeout(r, 150));
       teardown(null);
-      if (wasHost) await api.room.stop();
-      set({ room: null, you: null, isHost: false, hostInfo: null, participants: [], chat: [], playback: null, reference: null, status: 'idle', closeReason: null });
+      if (wasHost && !wasOnline) await api.room.stop();
+      set({ room: null, you: null, isHost: false, hostInfo: null, online: false, participants: [], chat: [], playback: null, reference: null, status: 'idle', closeReason: null });
     },
 
     setMedia(m) {
@@ -353,7 +388,7 @@ export const useSession = create<SessionState>((set, get) => {
         toast({ kind: 'info', title: 'Voice chat is off in this room' });
         return;
       }
-      const v = new VoiceMesh(client, get().you!, voiceSettings());
+      const v = new VoiceMesh(client, get().you!, voiceSettings(), get().online ? onlineIceServers() : []);
       v.setPushToTalk(useApp.getState().settings.pushToTalk);
       v.onLevels = (levels) => set({ voice: { ...get().voice, levels } });
       v.onPeerState = (peers) => set({ voice: { ...get().voice, peers } });

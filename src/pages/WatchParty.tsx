@@ -345,13 +345,13 @@ export function WatchPartyPage({ visible, cinema, setCinema, fullscreen }: { vis
               </Pill>
             )}
             {syncPill}
-            {s.isHost && s.hostInfo && (
+            {s.isHost && (s.hostInfo || s.online) && (
               <Button
                 size="sm"
                 variant="ghost"
                 icon={<Copy className="size-3.5" />}
                 onClick={() => {
-                  void navigator.clipboard.writeText(`SV Watcher room "${s.room!.name}" · code ${s.room!.code} · ${s.hostInfo!.addresses[0]}:${s.hostInfo!.port}`);
+                  void navigator.clipboard.writeText(s.online ? `SV Watcher online room "${s.room!.name}" · Join room → code ${s.room!.code}` : `SV Watcher room "${s.room!.name}" · code ${s.room!.code} · ${s.hostInfo!.addresses[0]}:${s.hostInfo!.port}`);
                   toast({ kind: 'success', title: 'Invite copied' });
                 }}
               >

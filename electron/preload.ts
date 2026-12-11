@@ -41,6 +41,11 @@ const api = {
     findCode: (code: string, timeoutMs?: number) => invoke('discovery:findCode', code, timeoutMs),
     onUpdate: (cb: (rooms: unknown) => void) => on('discovery:update', cb),
   },
+  online: {
+    create: (server: string, opts: unknown) => invoke('online:create', server, opts),
+    lookup: (server: string, code: string) => invoke('online:lookup', server, code),
+    ping: (server: string) => invoke('online:ping', server),
+  },
   net: {
     probe: (host: string, port: number, viaMdns?: boolean) => invoke('net:probe', host, port, !!viaMdns),
     resolveRoom: (addresses: string[], port: number) => invoke('net:resolveRoom', addresses, port),

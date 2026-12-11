@@ -98,7 +98,21 @@ try {
   await sleep(1800); // splash
   await A.shot('01-home-host');
 
-  // ---- host creates a room
+  // ---- host creates a room (SVW_E2E_ONLINE=<relay url> tests an online room through the relay instead of the LAN)
+  const ONLINE = process.env.SVW_E2E_ONLINE;
+  if (ONLINE) {
+    for (const c of [A, B]) await c.ev(`await window.__svw.useApp.getState().set('onlineServer', ${JSON.stringify(ONLINE)}); return true`);
+    await A.ev(`window.__svw.useApp.getState().go('create'); await window.__svw.useSession.getState().hostOnline({ name: 'E2E online night', password: 'popcorn', maxParticipants: 8, voiceAllowed: true, guestControl: false }); return true`);
+    const room = await A.ev(`const s = window.__svw.useSession.getState(); return { code: s.room.code, online: s.online, locked: s.room.locked }`);
+    check('host created online room', !!room.code && room.online && room.locked, `code ${room.code} via ${ONLINE}`);
+    await sleep(500);
+    await A.shot('02-room-created');
+    const look = await B.ev(`return await window.svw.online.lookup(${JSON.stringify(ONLINE)}, ${JSON.stringify(room.code.toLowerCase())})`);
+    check('guest found the room by code on the online server', look.found, look.found ? look.room.name : 'not found');
+    const wrong = await B.ev(`try { await window.__svw.useSession.getState().joinOnline(${JSON.stringify(look.wsUrl)}, ${JSON.stringify(room.code)}, 'wrong'); return 'joined?!'; } catch (e) { return e.code }`);
+    check('wrong password refused online', wrong === 'WRONG_PASSWORD', wrong);
+    await B.ev(`await window.__svw.useSession.getState().joinOnline(${JSON.stringify(look.wsUrl)}, ${JSON.stringify(room.code)}, 'popcorn'); window.__svw.useApp.getState().go('watch'); return true`);
+  } else {
   await A.ev(`await window.__svw.useSession.getState().host({ name: 'E2E movie night', maxParticipants: 8, voiceAllowed: true, guestControl: false, visible: true }); window.__svw.useApp.getState().go('create'); return true`);
   const room = await A.ev(`const s = window.__svw.useSession.getState(); return { code: s.room.code, port: s.hostInfo.port, addrs: s.hostInfo.addresses }`);
   check('host created room', !!room.code, `code ${room.code}, port ${room.port}, LAN ${room.addrs.join(', ')}`);
@@ -112,6 +126,7 @@ try {
   const addr = target.ok ? target.address : '127.0.0.1';
   check('guest reached host over LAN address', target.ok, addr);
   await B.ev(`await window.__svw.useSession.getState().join('ws://${addr}:${room.port}', undefined, { address: '${addr}:${room.port}' }); window.__svw.useApp.getState().go('watch'); return true`);
+  }
   await waitFor(A, `window.__svw.useSession.getState().participants.filter(p => p.connected).length === 2`, 8000, 'host sees 2 participants');
   check('host sees guest in waiting room', true);
   await A.shot('03-waiting-room');

@@ -26,6 +26,10 @@ export interface Settings {
   pushToTalk: boolean;
   pttKey: string;
   lanDiscovery: boolean;
+  onlineServer: string;
+  turnUrl: string;
+  turnUser: string;
+  turnPass: string;
   port: number;
   driftDeadband: number;
   driftSubtle: number;
@@ -54,6 +58,10 @@ export const DEFAULT_SETTINGS: Settings = {
   pushToTalk: false,
   pttKey: 'KeyV',
   lanDiscovery: true,
+  onlineServer: 'https://sv-watcher-relay.onrender.com',
+  turnUrl: '',
+  turnUser: '',
+  turnPass: '',
   port: 47820,
   driftDeadband: 40,
   driftSubtle: 120,

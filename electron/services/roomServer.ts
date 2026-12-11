@@ -69,6 +69,11 @@ export class RoomServer {
   private now: () => number;
   private participantsDirty = false;
   onChange?: (info: { participants: number }) => void;
+  /** called once after the room has stopped (host ended it, or stop() was called) */
+  onStopped?: () => void;
+  private stopped = false;
+  /** last time anyone was connected (used by the online relay to close idle rooms) */
+  lastActiveAt: number;
 
   constructor(private opts: RoomServerOptions) {
     this.now = opts.now ?? Date.now;
@@ -85,6 +90,7 @@ export class RoomServer {
       createdAt: this.now(),
     };
     this.state = { version: 0, seq: 0, playing: false, rate: 1, anchorServerMs: this.now(), anchorPositionMs: 0, lastCommand: 'INIT', issuedBy: 'server' };
+    this.lastActiveAt = this.now();
   }
 
   get participantCount(): number {
@@ -104,10 +110,25 @@ export class RoomServer {
       }
     }
     if (!this.port) throw lastErr ?? new Error('No free port');
+    this.startTimers();
+    return this.port;
+  }
+
+  /** Periodic state, participant flush and reaping. start() calls this; the online relay calls it directly. */
+  startTimers() {
+    if (this.timers.length) return;
     this.timers.push(setInterval(() => this.broadcastState(), 2_000)); // PERIODIC_STATE
     this.timers.push(setInterval(() => this.flushParticipants(), 1_000));
     this.timers.push(setInterval(() => this.reapGone(), 5_000));
-    return this.port;
+  }
+
+  /** Hand over an already-upgraded WebSocket (used by the online relay, which owns the HTTP server). */
+  attach(ws: WebSocket) {
+    this.onConnection(ws);
+  }
+
+  get isStopped(): boolean {
+    return this.stopped;
   }
 
   private listen(port: number): Promise<void> {
@@ -138,6 +159,8 @@ export class RoomServer {
   }
 
   async stop(reason = 'The host ended the room.'): Promise<void> {
+    if (this.stopped) return;
+    this.stopped = true;
     this.timers.forEach(clearInterval);
     this.timers = [];
     for (const c of this.clients.values()) {
@@ -151,6 +174,7 @@ export class RoomServer {
     await new Promise<void>((r) => (this.http ? this.http.close(() => r()) : r()));
     this.wss = null;
     this.http = null;
+    this.onStopped?.();
   }
 
   // ---------------------------------------------------------------- connections
@@ -410,6 +434,7 @@ export class RoomServer {
     this.onChange?.({ participants: this.participantCount });
   }
   private flushParticipants() {
+    if (this.participantCount > 0) this.lastActiveAt = this.now();
     if (this.participantsDirty) this.broadcastParticipants();
   }
 

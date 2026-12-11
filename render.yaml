@@ -1,0 +1,16 @@
+# Render Blueprint for the SV Watcher online relay (free plan).
+services:
+  - type: web
+    name: sv-watcher-relay
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install --no-audit --no-fund && npm run build
+    startCommand: node dist/relay.cjs
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - server/**
+        - shared/**
+        - electron/services/roomServer.ts

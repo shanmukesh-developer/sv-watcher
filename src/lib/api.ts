@@ -80,6 +80,11 @@ interface Api {
     findCode(code: string, timeoutMs?: number): Promise<DiscoveredRoom | null>;
     onUpdate(cb: (rooms: DiscoveredRoom[]) => void): () => void;
   };
+  online: {
+    create(server: string, opts: { name: string; hostName: string; password?: string; maxParticipants: number; voiceAllowed: boolean; guestControl: boolean }): Promise<{ room: RoomInfo; hostKey: string; wsUrl: string }>;
+    lookup(server: string, code: string): Promise<{ found: false } | { found: true; wsUrl: string; room: { code: string; name: string; hostName: string; locked: boolean; participants: number; max: number; v: number } }>;
+    ping(server: string): Promise<{ ok: boolean; ms: number }>;
+  };
   net: {
     probe(host: string, port: number, viaMdns?: boolean): Promise<ProbeResult>;
     resolveRoom(addresses: string[], port: number): Promise<{ ok: true; address: string } | { ok: false; explain: Explain }>;

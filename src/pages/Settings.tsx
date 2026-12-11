@@ -274,6 +274,58 @@ function KeyCapture({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
+function OnlineSection() {
+  const [s, set] = useS();
+  const [server, setServer] = useState(s.onlineServer);
+  const [turn, setTurn] = useState({ url: s.turnUrl, user: s.turnUser, pass: s.turnPass });
+  const [check, setCheck] = useState<string | null>(null);
+  const test = async () => {
+    setCheck('Checking… (a sleeping free server can take up to a minute)');
+    try {
+      const r = await api.online.ping(server);
+      setCheck(r.ok ? `Online server is reachable (${r.ms} ms).` : 'The online server answered with an error.');
+    } catch (e) {
+      setCheck(errMsg(e));
+    }
+  };
+  return (
+    <Section title="Online rooms">
+      <Row label="Online server" description="Relays play, pause, chat and voice setup for friends on different networks. Movie files never go through it.">
+        <div className="flex gap-2">
+          <Input value={server} onChange={(e) => setServer(e.target.value)} className="h-9 w-72 font-mono text-[12.5px]" />
+          <Button size="sm" disabled={server === s.onlineServer} onClick={() => set('onlineServer', server.trim())}>
+            Save
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void test()}>
+            Test
+          </Button>
+        </div>
+      </Row>
+      {check && <div className="pb-3 text-[12.5px] text-soft">{check}</div>}
+      <Row label="TURN server (optional)" description="Only needed if voice will not connect on a strict network. Leave empty to use free public STUN only.">
+        <div className="grid w-72 gap-2">
+          <Input value={turn.url} placeholder="turn:turn.example.com:3478" onChange={(e) => setTurn({ ...turn, url: e.target.value })} className="h-9 font-mono text-[12.5px]" />
+          <div className="grid grid-cols-2 gap-2">
+            <Input value={turn.user} placeholder="Username" onChange={(e) => setTurn({ ...turn, user: e.target.value })} className="h-9 text-[12.5px]" />
+            <Input type="password" value={turn.pass} placeholder="Password" onChange={(e) => setTurn({ ...turn, pass: e.target.value })} className="h-9 text-[12.5px]" />
+          </div>
+          <Button
+            size="sm"
+            disabled={turn.url === s.turnUrl && turn.user === s.turnUser && turn.pass === s.turnPass}
+            onClick={() => {
+              set('turnUrl', turn.url.trim());
+              set('turnUser', turn.user);
+              set('turnPass', turn.pass);
+            }}
+          >
+            Save TURN
+          </Button>
+        </div>
+      </Row>
+    </Section>
+  );
+}
+
 function NetworkTab() {
   const [s, set] = useS();
   const go = useApp((x) => x.go);
@@ -293,8 +345,9 @@ function NetworkTab() {
         <Row label="Connection diagnostics" description="Check your network, the room port and reachability between laptops.">
           <Button size="sm" onClick={() => go('about')}>Open diagnostics</Button>
         </Row>
-        <div className="py-3 text-[12.5px] leading-relaxed text-mute">SV Watcher never uses an internet server. If your Wi-Fi blocks device-to-device traffic (client isolation), rooms will not work on that network — use a different permitted network such as a personal hotspot.</div>
+        <div className="py-3 text-[12.5px] leading-relaxed text-mute">Same-Wi-Fi rooms never use an internet server. If your Wi-Fi blocks device-to-device traffic (client isolation), use an online room instead.</div>
       </Section>
+      <OnlineSection />
       <Section title="Sync tuning (advanced)">
         <Row label={`No correction below ${s.driftDeadband} ms`}>
           <div className="w-56"><Slider label="Deadband" value={s.driftDeadband} min={10} max={100} step={5} onChange={(v) => set('driftDeadband', Math.min(v, s.driftSubtle - 10))} /></div>
