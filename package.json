@@ -1,8 +1,8 @@
 {
   "name": "sv-watcher",
   "productName": "SV Watcher",
-  "version": "0.1.0",
-  "description": "SV WATCHER - LAN watch-party desktop app. Watch Together. Feel Together.",
+  "version": "0.2.0",
+  "description": "SV WATCHER - watch-party desktop app for friends on the same Wi-Fi or anywhere online. Watch Together. Feel Together.",
   "author": "SV Watcher",
   "license": "MIT",
   "private": true,

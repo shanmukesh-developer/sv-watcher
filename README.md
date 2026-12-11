@@ -2,11 +2,16 @@
 
 **Watch Together. Feel Together.**
 
-SV Watcher is a Windows desktop app for watch parties on the same Wi-Fi (for example a college network). Each friend plays **their own copy** of the movie from their own laptop. SV Watcher keeps everyone's playback in sync and adds live voice chat, text chat and reactions. It runs entirely on the local network. There are no cloud servers, and movie files are never uploaded or shared.
+### ⬇ [Download SV Watcher for Windows](https://github.com/shanmukesh-developer/sv-watcher/releases/latest) · [Website](https://shanmukesh-developer.github.io/sv-watcher/)
 
-## Download & install (for students)
+SV Watcher is a Windows desktop app for watch parties. Each friend plays **their own copy** of the movie from their own laptop. SV Watcher keeps everyone's playback in sync and adds live voice chat, text chat and reactions.
 
-1. Download `SV-Watcher-Setup-x.y.z.exe` from the **Releases** page of this repository.
+* **Online rooms** (new in 0.2.0): friends on different Wi-Fi or mobile data join with a 6-letter code. A small free relay server passes play/pause/seek, chat and the voice handshake. Movie files are never uploaded.
+* **Same-Wi-Fi rooms**: everything stays on the local network, with no server at all.
+
+## Download & install
+
+1. Download `SV-Watcher-Setup-x.y.z.exe` from the [latest release](https://github.com/shanmukesh-developer/sv-watcher/releases/latest).
 2. Run it. Windows SmartScreen may say "Windows protected your PC" because the app is not code-signed. Click **More info → Run anyway**.
 3. The first time you create a room, Windows Firewall asks whether SV Watcher may use the network. Tick **Private and Public** and click **Allow**. If you skip this, friends cannot connect to your room.
 4. Optional but recommended: install the [mpv player](https://mpv.io/installation/) (`winget install mpv`). This lets SV Watcher play MKV/AVI files, embedded subtitles and multiple audio tracks. Then pick **Settings → Video → Engine → MPV**.
@@ -15,7 +20,7 @@ SV Watcher is a Windows desktop app for watch parties on the same Wi-Fi (for exa
 
 | Host | Friends |
 | --- | --- |
-| **Create room** → give it a name (and an optional password) | **Join room** → the room appears under *Nearby rooms*, or type the 6-letter code |
+| **Create room** → pick **Online** (friends anywhere) or **Same Wi-Fi**, give it a name and a password | **Join room** → type the 6-letter code (same-Wi-Fi rooms also appear under *Nearby rooms*) |
 | Open the watch party → **Choose movie file** | Choose **their own copy** of the same movie |
 | Wait until everyone shows **Matched** | |
 | Press **Play** | Playback starts on every laptop at the same moment |
@@ -31,6 +36,13 @@ When you choose a file, SV Watcher computes a *sampled fingerprint* (SHA-256 of 
 * **MATCHED**: the same file version as the host's.
 * **POTENTIAL MISMATCH**: a different file with about the same length (a different encode of the same cut). Sync works, but scenes may be off by a frame or two.
 * **INCOMPATIBLE**: the length differs by more than 2 s (a different cut). Sync is paused for you until you choose another file or click *Sync anyway*.
+
+## Online rooms: how they work
+
+* The relay lives in [`server/relay.ts`](server/relay.ts) and runs on Render's free plan (`render.yaml`). It hosts each room with the same room logic the app uses on the LAN, so sync, chat and voice behave the same.
+* The free server sleeps after 15 minutes without rooms. The first room after that takes up to a minute to create while it wakes up.
+* Voice connects laptop to laptop using public STUN servers. On very strict networks voice may not connect: add a TURN server in **Settings → Network → Online rooms**. Sync and chat still work.
+* Run your own relay: `cd server && npm install && npm run build && npm start`, then set the address in **Settings → Network**.
 
 ## If it does not connect
 
