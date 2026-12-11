@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-electron/
+release/
+resources/mpv/*
+!resources/mpv/README.txt
+*.log
+.DS_Store

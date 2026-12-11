@@ -1,0 +1,157 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #060608;
+  --color-base: #0b0b0f;
+  --color-panel: #111117;
+  --color-raise: #17171f;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-line-strong: rgb(255 255 255 / 0.12);
+  --color-mute: #8a8a9a;
+  --color-soft: #b9b9c8;
+  --color-violet: #8b5cf6;
+  --color-violet-soft: #a78bfa;
+  --color-violet-deep: #5b2fd6;
+  --color-cyan: #22d3ee;
+  --color-good: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', 'Inter', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+html,
+body,
+#root {
+  height: 100%;
+  background: var(--color-ink);
+  color: #ececf3;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+body[data-theme='oled'] {
+  --color-base: #000000;
+  --color-panel: #08080b;
+  --color-raise: #101015;
+}
+input,
+textarea,
+.selectable {
+  user-select: text;
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Soft ambient light behind the app, very low contrast so it never competes with the movie */
+.ambient::before {
+  content: '';
+  position: absolute;
+  inset: -20% -10% auto auto;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(closest-side, rgb(139 92 246 / 0.13), transparent 70%);
+  pointer-events: none;
+}
+.ambient::after {
+  content: '';
+  position: absolute;
+  inset: auto auto -30% -15%;
+  width: 50vw;
+  height: 50vw;
+  background: radial-gradient(closest-side, rgb(34 211 238 / 0.06), transparent 70%);
+  pointer-events: none;
+}
+
+.glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.02));
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+.hairline {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(255 255 255 / 0.16);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 18px;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--color-violet-soft) var(--fill, 0%), rgb(255 255 255 / 0.12) var(--fill, 0%));
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(139 92 246 / 0.25);
+}
+
+.subtitle-cue {
+  text-shadow: 0 0 4px #000, 0 2px 6px #000, 0 0 1px #000;
+}
+
+@keyframes speak {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(52 211 153 / 0.9), 0 0 12px rgb(52 211 153 / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgb(52 211 153 / 1), 0 0 18px rgb(52 211 153 / 0.5);
+  }
+}
+.speaking {
+  animation: speak 0.9s ease-in-out infinite;
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-20px) scale(1.15);
+  }
+  100% {
+    transform: translateY(-260px) scale(1);
+    opacity: 0;
+  }
+}
+.float-up {
+  animation: floatUp 3s ease-out forwards;
+}

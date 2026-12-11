@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SV Watcher: Watch Together. Feel Together.</title>
+<meta name="description" content="Free LAN watch-party app for Windows. Synced movie playback from your own files, voice chat and text chat on the same Wi-Fi. No cloud." />
+<link rel="icon" href="icon.png" />
+<style>
+  :root { --ink:#060608; --panel:#111117; --line:rgba(255,255,255,.08); --mute:#8a8a9a; --soft:#b9b9c8; --violet:#8b5cf6; --violet2:#a78bfa; --deep:#5b2fd6; --cyan:#22d3ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ink); color:#ececf3; font-family:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  .glow1,.glow2 { position:fixed; border-radius:50%; filter:blur(110px); pointer-events:none; z-index:0; }
+  .glow1 { width:640px; height:640px; background:rgba(139,92,246,.18); top:-260px; right:-120px; }
+  .glow2 { width:520px; height:520px; background:rgba(34,211,238,.07); bottom:-260px; left:-160px; }
+  main { position:relative; z-index:1; max-width:1080px; margin:0 auto; padding:72px 28px 56px; }
+  header { display:flex; align-items:center; gap:14px; }
+  header img { width:44px; height:44px; }
+  header b { letter-spacing:.24em; font-size:14px; }
+  h1 { font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-size:64px; line-height:1.02; letter-spacing:-.01em; margin:72px 0 0; font-weight:650; }
+  h1 span { background:linear-gradient(90deg,#fff,var(--violet2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { color:var(--soft); font-size:19px; line-height:1.6; max-width:640px; margin:22px 0 0; }
+  .cta { display:flex; gap:12px; margin-top:36px; flex-wrap:wrap; align-items:center; }
+  .btn { display:inline-flex; align-items:center; gap:10px; height:52px; padding:0 26px; border-radius:14px; font-weight:600; font-size:15.5px; text-decoration:none; color:#fff; }
+  .primary { background:linear-gradient(180deg,var(--violet),var(--deep)); box-shadow:0 14px 34px -12px rgba(139,92,246,.7), inset 0 1px 0 rgba(255,255,255,.2); }
+  .primary:hover { filter:brightness(1.1); }
+  .ghost { border:1px solid var(--line); background:rgba(255,255,255,.04); }
+  .ghost:hover { background:rgba(255,255,255,.08); }
+  .note { color:var(--mute); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:88px; }
+  .card { border:1px solid var(--line); border-radius:20px; padding:24px; background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015)); }
+  .card h3 { margin:0 0 8px; font-size:16.5px; }
+  .card p { margin:0; color:var(--mute); font-size:14px; line-height:1.6; }
+  .dot { width:36px; height:36px; border-radius:11px; display:grid; place-items:center; margin-bottom:16px; background:rgba(139,92,246,.16); color:var(--violet2); font-size:17px; }
+  h2 { margin:88px 0 18px; font-size:26px; }
+  ol { color:var(--soft); line-height:1.9; font-size:15px; padding-left:22px; }
+  code { font-family:"Cascadia Mono",Consolas,monospace; background:rgba(255,255,255,.06); padding:2px 6px; border-radius:6px; font-size:13px; }
+  footer { margin-top:80px; padding-top:22px; border-top:1px solid var(--line); color:var(--mute); font-size:13px; display:flex; justify-content:space-between; }
+  a { color:var(--violet2); }
+  @media (max-width:800px){ h1{font-size:42px} .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="glow1"></div><div class="glow2"></div>
+<main>
+  <header><img src="icon.png" alt="" /><b>SV WATCHER</b></header>
+  <h1><span>Watch Together.</span><br />Feel Together.</h1>
+  <p class="lead">A private watch party for friends on the same Wi-Fi. Everyone plays the movie from their own laptop, and SV Watcher keeps play, pause and seek in sync, with live voice and chat. No cloud, no uploads, no accounts.</p>
+  <div class="cta">
+    <a class="btn primary" id="dl" href="#">⬇ Download for Windows</a>
+    <a class="btn ghost" id="src" href="#">Source code</a>
+    <span class="note">Free · Windows 10/11 · ~130 MB</span>
+  </div>
+
+  <section class="grid">
+    <div class="card"><div class="dot">⏱</div><h3>Tight sync</h3><p>A host-authoritative timeline, clock-offset estimation and scheduled starts keep laptops within tens of milliseconds of each other. Small drifts are fixed with tiny speed nudges instead of jumpy seeks.</p></div>
+    <div class="card"><div class="dot">🎙</div><h3>Real voice chat</h3><p>Peer-to-peer WebRTC voice with Opus, echo cancellation and noise suppression. Push-to-talk, per-person volume and speaking indicators included.</p></div>
+    <div class="card"><div class="dot">🎬</div><h3>Original quality</h3><p>Your file, played locally at its original resolution and audio, never transcoded. Optional MPV engine for MKV, HEVC, AV1, embedded subtitles and audio tracks.</p></div>
+    <div class="card"><div class="dot">📡</div><h3>Finds rooms automatically</h3><p>Rooms show up on the local network through mDNS. You can also type a 6-letter code or the host's IP address.</p></div>
+    <div class="card"><div class="dot">✔</div><h3>Same-movie check</h3><p>A fast sampled fingerprint tells you whether friends picked the same version: Matched, Potential mismatch or Incompatible.</p></div>
+    <div class="card"><div class="dot">🔒</div><h3>Private by design</h3><p>Everything stays on your Wi-Fi. Optional room passwords. Movie files and paths never leave your laptop, and voice and chat are never recorded.</p></div>
+  </section>
+
+  <h2>Get started</h2>
+  <ol>
+    <li>Download and run the installer. If SmartScreen appears, click <b>More info → Run anyway</b> (the app is not code-signed).</li>
+    <li>When Windows Firewall asks, allow SV Watcher on <b>Private and Public</b> networks. Friends cannot reach your room without this.</li>
+    <li>For MKV files and embedded subtitles, install mpv: <code>winget install mpv</code>, then choose <b>Settings → Video → MPV</b>.</li>
+    <li>One person clicks <b>Create room</b>, everyone else clicks <b>Join room</b>, and each of you picks your own copy of the movie.</li>
+  </ol>
+  <p class="note">Some campus networks block device-to-device traffic ("client isolation"). If rooms don't connect, the built-in Diagnostics will say so. SV Watcher never tries to bypass network restrictions.</p>
+
+  <footer><span>SV Watcher · open source (MIT)</span><span>Watch Together. Feel Together.</span></footer>
+</main>
+<script>
+  // Works for https://<owner>.github.io/<repo>/ without hard-coding the repository.
+  (function () {
+    var owner = location.hostname.split('.')[0];
+    var repo = location.pathname.split('/').filter(Boolean)[0] || 'sv-watcher';
+    var base = 'https://github.com/' + owner + '/' + repo;
+    document.getElementById('dl').href = base + '/releases/latest';
+    document.getElementById('src').href = base;
+  })();
+</script>
+</body>
+</html>
