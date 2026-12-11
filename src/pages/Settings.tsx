@@ -94,7 +94,7 @@ function General() {
         </Row>
         <Toggle label="Notifications" description="Show pop-up notices for joins, requests and errors." checked={s.notifications} onChange={(v) => set('notifications', v)} />
         <Row label="Application updates" description="SV Watcher has no auto-updater. Get new versions from the GitHub Releases page; everyone in a room should use the same version.">
-          <Button size="sm" variant="ghost" onClick={() => void api.openExternal('https://github.com/')}>Open GitHub</Button>
+          <Button size="sm" variant="ghost" onClick={() => void api.openExternal('https://github.com/shanmukesh-developer/sv-watcher/releases')}>Releases</Button>
         </Row>
       </Section>
       <Section title="Privacy">
