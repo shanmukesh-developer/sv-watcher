@@ -78,8 +78,21 @@
     var owner = location.hostname.split('.')[0];
     var repo = location.pathname.split('/').filter(Boolean)[0] || 'sv-watcher';
     var base = 'https://github.com/' + owner + '/' + repo;
-    document.getElementById('dl').href = base + '/releases/latest';
+    var dl = document.getElementById('dl');
+    dl.href = base + '/releases/latest';
     document.getElementById('src').href = base;
+    // one-click download: point the button straight at the newest installer
+    fetch('https://api.github.com/repos/' + owner + '/' + repo + '/releases/latest')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !rel.assets) return;
+        var exe = rel.assets.filter(function (a) { return /\.exe$/i.test(a.name); })[0];
+        if (exe) {
+          dl.href = exe.browser_download_url;
+          dl.textContent = '⬇ Download for Windows (' + rel.tag_name + ')';
+        }
+      })
+      .catch(function () {});
   })();
 </script>
 </body>
